@@ -25,7 +25,7 @@ export default function ModelRow({ model, fullModel, alias, copied, onCopy, test
       <span className="flex w-12 shrink-0 items-center justify-center self-stretch border-r border-border bg-sidebar/60 font-mono text-lg font-bold text-text-main" title={rank != null ? "Local rank by benchmark score" : undefined}>
         {rank != null && `#${rank}`}
       </span>
-      {/* Two rows split the full card height, lined up with the Test / Disable rows on the right. */}
+      {/* Two rows split the full card height: id + copy on top, test + score + caps below. */}
       <div className="flex min-w-0 flex-1 px-3 py-1.5">
         <div className="grid min-w-0 flex-1 grid-rows-2 items-center">
           <span className="flex min-w-0 items-center gap-1">
@@ -45,7 +45,22 @@ export default function ModelRow({ model, fullModel, alias, copied, onCopy, test
               </span>
             </button>
           </span>
-          <span className="flex min-h-5 min-w-0 items-center gap-1.5 pl-5">
+          <span className="flex min-h-5 min-w-0 items-center gap-1">
+            {/* Test sits under the robot icon, in the same 16px slot so the rows stay aligned. */}
+            <span className="flex w-4 shrink-0 justify-center">
+              {onTest && (
+                <button
+                  onClick={onTest}
+                  disabled={isTesting}
+                  className="flex rounded text-text-muted hover:text-primary"
+                  title={isTesting ? "Testing..." : "Test"}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: "14px", ...(isTesting ? { animation: "spin 1s linear infinite" } : {}) }}>
+                    {isTesting ? "progress_activity" : "science"}
+                  </span>
+                </button>
+              )}
+            </span>
             {score != null && (
               <span className="inline-flex h-5 shrink-0 items-center justify-center gap-px rounded bg-primary/10 px-1.5 font-mono text-xs font-semibold leading-none text-primary" title="Estimated benchmark score (modelgrep / Artificial Analysis)">
                 <span className="text-[10px]">⚡</span>{score}
@@ -56,42 +71,27 @@ export default function ModelRow({ model, fullModel, alias, copied, onCopy, test
           </span>
         </div>
       </div>
-      {/* Full-height action column, mirrors the rank column: Test on top, Disable/Delete below. */}
-      <div className="grid w-12 shrink-0 grid-rows-2 place-items-center self-stretch border-l border-border bg-sidebar/60 py-1.5 leading-none">
-        <span className="flex gap-0.5">
-          {onTest && (
+      {/* Full-height action column: Disable (and Delete for custom models, stacked). Always visible. */}
+      <div className="flex w-12 shrink-0 flex-col divide-y divide-border self-stretch border-l border-border bg-sidebar/60 leading-none">
+          {onDisable && (
             <button
-              onClick={onTest}
-              disabled={isTesting}
-              className={`flex rounded p-px text-text-muted transition-opacity hover:bg-sidebar hover:text-primary ${isTesting ? "opacity-100" : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100"}`}
-              title={isTesting ? "Testing..." : "Test"}
+              onClick={onDisable}
+              className="flex flex-1 items-center justify-center text-text-muted hover:bg-red-500/10 hover:text-red-500"
+              title="Disable this model"
             >
-              <span className="material-symbols-outlined" style={{ fontSize: "16px", ...(isTesting ? { animation: "spin 1s linear infinite" } : {}) }}>
-                {isTesting ? "progress_activity" : "science"}
-              </span>
+              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>close</span>
             </button>
           )}
-        </span>
-        <span className="flex gap-0.5">
-        {onDisable && (
-          <button
-            onClick={onDisable}
-            className="flex rounded p-px text-text-muted opacity-100 transition-opacity hover:bg-red-500/10 hover:text-red-500 sm:opacity-0 sm:group-hover:opacity-100"
-            title="Disable this model"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>close</span>
-          </button>
-        )}
-        {isCustom && (
-          <button
-            onClick={onDeleteAlias}
-            className="flex rounded p-px text-text-muted opacity-100 transition-opacity hover:bg-red-500/10 hover:text-red-500 sm:opacity-0 sm:group-hover:opacity-100"
-            title="Remove custom model"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>{onDisable ? "delete" : "close"}</span>
-          </button>
-        )}
-        </span>
+          {isCustom && (
+            <button
+              onClick={onDeleteAlias}
+              className="flex flex-1 items-center justify-center text-text-muted hover:bg-red-500/10 hover:text-red-500"
+              title="Remove custom model"
+            >
+              {/* Always trash: an X here would look like the undoable Disable but delete for good. */}
+              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>delete</span>
+            </button>
+          )}
       </div>
     </div>
   );
