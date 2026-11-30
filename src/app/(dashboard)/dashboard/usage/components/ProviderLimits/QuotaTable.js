@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { formatResetTime, getRemainingPercentage } from "./utils";
+import { Fragment, useMemo, useState } from "react";
+import { formatDuration, formatResetTime, getQuotaForecast, getRemainingPercentage } from "./utils";
 
 const PAGE_SIZE = 10;
 
@@ -81,6 +81,66 @@ function sortQuotas(quotas, sortMode) {
   return quotas;
 }
 
+const FORECAST_STATUS = {
+  "on-track": { label: "ON TRACK", text: "text-green-600 dark:text-green-400", bg: "bg-green-500/10", dot: "bg-green-500" },
+  fast: { label: "TOO FAST", text: "text-red-600 dark:text-red-400", bg: "bg-red-500/10", dot: "bg-red-500" },
+  slow: { label: "SLOWER THAN EXPECTED", text: "text-blue-600 dark:text-blue-400", bg: "bg-blue-500/10", dot: "bg-blue-500" },
+};
+
+// Plain-language summary, used only for the chart tooltip and screen readers.
+function forecastVerdict(forecast) {
+  if (forecast.used >= 100) return "Used up until reset";
+  if (forecast.fullAtMs === null) return "No usage yet";
+  if (forecast.fullBeforeReset) {
+    const runsOutIn = forecast.fullAtMs - forecast.elapsedMs;
+    return `Likely to run out in ${formatDuration(runsOutIn)}, ${formatDuration(forecast.remainingMs - runsOutIn)} before reset`;
+  }
+  return "Lasts until reset";
+}
+
+/**
+ * Stacked 0-100% bar: used | left. A white tick marks the expected linear usage now.
+ * "Full in" appears only when the current pace exhausts the quota before reset.
+ */
+function ForecastBars({ forecast }) {
+  const status = FORECAST_STATUS[forecast.status];
+  const verdict = forecastVerdict(forecast);
+  const runsOut = forecast.fullBeforeReset && forecast.used < 100;
+
+  return (
+    <div className="space-y-1.5 border-b border-black/5 pb-2 pl-6 pr-2 dark:border-white/5" role="img" aria-label={verdict} title={verdict}>
+      <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide ${status.text} ${status.bg}`}>
+        {status.label}
+      </span>
+
+      <div className="relative flex h-3 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+        <div className={status.dot} style={{ width: `${forecast.used}%` }} />
+        <div
+          className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_0_1px_rgba(0,0,0,.4)]"
+          style={{ left: `${forecast.expected}%` }}
+        />
+      </div>
+
+      <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] tabular-nums text-text-muted">
+        <span className="flex items-center gap-1">
+          <span className={`h-2 w-2 rounded-sm ${status.dot}`} />Used <b className={status.text}>{Math.round(forecast.used)}%</b>
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="h-2 w-2 rounded-sm bg-black/10 dark:bg-white/10" />Left <b className="text-text-primary">{Math.round(forecast.remaining)}%</b>
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="h-2.5 w-0.5 bg-white shadow-[0_0_0_1px_rgba(0,0,0,.4)]" />Expected <b className="text-text-primary">{Math.round(forecast.expected)}%</b>
+        </span>
+        {runsOut && (
+          <span className="flex items-center gap-1">
+            Full in <b className="text-red-600 dark:text-red-400">{formatDuration(forecast.fullAtMs - forecast.elapsedMs)}</b>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Quota Table Component - Table-based display for quota data
  */
@@ -92,6 +152,8 @@ export default function QuotaTable({
   onHideQuota = null,
 }) {
   const [page, setPage] = useState(1);
+  // One expanded forecast per card keeps the table rhythm intact.
+  const [openForecastKey, setOpenForecastKey] = useState(null);
   const [prevDeps, setPrevDeps] = useState({ sortMode, quotas });
 
   if (prevDeps.sortMode !== sortMode || prevDeps.quotas !== quotas) {
@@ -195,10 +257,14 @@ export default function QuotaTable({
               resetDisplay
             );
 
+          const rowKey = `${quota.name}-${quota.index}`;
+          const forecast = getQuotaForecast(quota);
+          const forecastOpen = Boolean(forecast) && openForecastKey === rowKey;
+
           return (
+            <Fragment key={rowKey}>
             <div
-              key={`${quota.name}-${quota.index}`}
-              className={`flex items-center gap-2 border-b border-black/5 dark:border-white/5 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors ${cellPad}`}
+              className={`flex items-center gap-2 ${forecastOpen ? "" : "border-b border-black/5 dark:border-white/5"} hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors ${cellPad}`}
             >
               {/* Name */}
               <div className="flex w-36 min-w-0 items-center gap-1.5">
@@ -275,6 +341,22 @@ export default function QuotaTable({
                 )}
               </div>
 
+              {/* Forecast disclosure; hidden when no forecast is possible */}
+              {forecast && (
+                <button
+                  type="button"
+                  onClick={() => setOpenForecastKey(forecastOpen ? null : rowKey)}
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-black/5 hover:text-text-primary dark:hover:bg-white/5"
+                  title={forecastOpen ? "Hide forecast" : "Show forecast"}
+                  aria-label={`Usage forecast for ${quota.name}`}
+                  aria-expanded={forecastOpen}
+                >
+                  <span className={`material-symbols-outlined text-[16px] transition-transform ${forecastOpen ? "rotate-180" : ""}`}>
+                    expand_more
+                  </span>
+                </button>
+              )}
+
               {/* Hide action */}
               {hasHideAction && (
                 <button
@@ -290,6 +372,8 @@ export default function QuotaTable({
                 </button>
               )}
             </div>
+            {forecastOpen && <ForecastBars forecast={forecast} />}
+            </Fragment>
           );
         })}
       </div>

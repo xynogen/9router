@@ -317,6 +317,75 @@ export function getRemainingPercentage(quota) {
   return calculatePercentage(quota?.used, quota?.total);
 }
 
+// ─── Forecast (pure, client-side) ─────────────────────────────────────────────
+const HOUR_MS = 3600000;
+const DAY_MS = 24 * HOUR_MS;
+const FORECAST_TOLERANCE_PP = 5;
+
+/**
+ * Quota window length in ms. APIs give only resetAt, so the length comes from
+ * windowStart when present, else from the row name ("5h", "(7d)", "weekly").
+ * Returns null when unknown — the forecast is then skipped, never guessed.
+ */
+export function getQuotaPeriodMs(quota) {
+  if (quota?.windowStart && quota?.resetAt) {
+    const ms = new Date(quota.resetAt).getTime() - new Date(quota.windowStart).getTime();
+    if (ms > 0) return ms;
+  }
+  const name = String(quota?.name || "").toLowerCase();
+  const match = name.match(/\b(\d+)\s*([hdw])\b/);
+  if (match) return Number(match[1]) * { h: HOUR_MS, d: DAY_MS, w: 7 * DAY_MS }[match[2]];
+  if (name.includes("week")) return 7 * DAY_MS;
+  if (name.includes("month")) return 30 * DAY_MS;
+  if (name.includes("daily")) return DAY_MS;
+  return null;
+}
+
+/**
+ * Linear usage forecast for one quota row. All percentages are % USED.
+ * Returns null for unlimited/credit rows, missing resetAt or unknown window.
+ */
+export function getQuotaForecast(quota, now = Date.now()) {
+  if (!quota || quota.unlimited || quota.isCreditBalance || !quota.resetAt) return null;
+  const periodMs = getQuotaPeriodMs(quota);
+  const remainingMs = new Date(quota.resetAt).getTime() - now;
+  if (!periodMs || !(remainingMs > 0) || remainingMs > periodMs) return null;
+
+  const elapsedMs = periodMs - remainingMs;
+  const used = Math.min(100, Math.max(0, 100 - getRemainingPercentage(quota)));
+  const expected = (elapsedMs / periodMs) * 100;
+  const diff = used - expected;
+  const status = diff > FORECAST_TOLERANCE_PP ? "fast" : diff < -FORECAST_TOLERANCE_PP ? "slow" : "on-track";
+  const hasRate = elapsedMs > 0 && used > 0;
+  // Time from window start until 100% at the current pace (null: nothing used yet).
+  const fullAtMs = hasRate ? (100 / used) * elapsedMs : null;
+
+  return {
+    used,
+    remaining: 100 - used,
+    expected,
+    diff,
+    status,
+    periodMs,
+    elapsedMs,
+    remainingMs,
+    ratePerDay: hasRate ? used / (elapsedMs / DAY_MS) : 0,
+    fullAtMs,
+    fullBeforeReset: fullAtMs !== null && fullAtMs <= periodMs,
+    projected: hasRate ? (used / elapsedMs) * periodMs : used,
+  };
+}
+
+/** Duration in ms → "7d 13h 44m" / "5h" / "7d" / "12m" (zero parts dropped). */
+export function formatDuration(ms) {
+  const totalMinutes = Math.max(0, Math.round(ms / 60000));
+  const d = Math.floor(totalMinutes / 1440);
+  const h = Math.floor((totalMinutes % 1440) / 60);
+  const m = totalMinutes % 60;
+  const parts = [d && `${d}d`, h && `${h}h`, m && `${m}m`].filter(Boolean);
+  return parts.length ? parts.join(" ") : "0m";
+}
+
 export function getQuotaVisibilityKey(quota) {
   if (!quota || typeof quota !== "object") return "";
   return String(quota.modelKey || quota.name || "").trim();
