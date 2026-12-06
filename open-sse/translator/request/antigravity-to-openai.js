@@ -5,6 +5,7 @@ import { encodeDataUri } from "../concerns/image.js";
 import { ROLE, GEMINI_ROLE, OPENAI_BLOCK } from "../schema/index.js";
 import { budgetToEffort } from "../concerns/thinking.js";
 import { collapseTextParts } from "../concerns/message.js";
+import { AntigravityInlineDataError } from "../errors.js";
 
 // Convert Antigravity request to OpenAI format
 // Antigravity body: { project, model, userAgent, requestType, requestId, request: { contents, systemInstruction, tools, toolConfig, generationConfig, sessionId } }
@@ -128,6 +129,7 @@ function convertContent(content) {
   const toolCalls = [];
   const toolResults = [];
   let reasoningContent = "";
+  let hasInlineText = false;
 
   for (const part of content.parts) {
     // Thinking content (thought: true)
@@ -149,14 +151,28 @@ function convertContent(content) {
       textParts.push({ type: OPENAI_BLOCK.TEXT, text: part.text });
     }
 
-    // Inline data (images)
+    // Inline data (text or images)
     if (part.inlineData) {
-      textParts.push({
-        type: OPENAI_BLOCK.IMAGE_URL,
-        image_url: {
-          url: encodeDataUri(part.inlineData.mimeType, part.inlineData.data)
+      const { mimeType, data } = part.inlineData;
+      const mime = typeof mimeType === "string" ? mimeType.split(";")[0].trim().toLowerCase() : "";
+      const isText = mime.startsWith("text/") || mime === "application/json" || mime.endsWith("+json")
+        || mime === "application/xml" || mime.endsWith("+xml") || mime === "application/yaml" || mime === "application/x-yaml";
+
+      if (typeof data !== "string") throw new AntigravityInlineDataError("Invalid inline data payload");
+      if (mime.startsWith("image/")) {
+        textParts.push({ type: OPENAI_BLOCK.IMAGE_URL, image_url: { url: encodeDataUri(mime, data) } });
+      } else if (isText) {
+        try {
+          const charset = /;\s*charset\s*=\s*"?([^";\s]+)/i.exec(mimeType)?.[1] || "utf-8";
+          const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+          textParts.push({ type: OPENAI_BLOCK.TEXT, text: new TextDecoder(charset, { fatal: true }).decode(bytes) });
+          hasInlineText = true;
+        } catch {
+          throw new AntigravityInlineDataError("Invalid inline text data or charset");
         }
-      });
+      } else {
+        throw new AntigravityInlineDataError("Unsupported inline data media type");
+      }
     }
 
     // Function call
@@ -188,7 +204,7 @@ function convertContent(content) {
     if (toolCalls.length > 0 || textParts.length > 0 || reasoningContent) {
       const assistantMsg = { role: ROLE.ASSISTANT };
       if (textParts.length > 0) {
-        assistantMsg.content = collapseTextParts(textParts);
+        assistantMsg.content = hasInlineText ? textParts : collapseTextParts(textParts);
       }
       if (reasoningContent) {
         assistantMsg.reasoning_content = reasoningContent;
@@ -205,7 +221,7 @@ function convertContent(content) {
   if (toolCalls.length > 0) {
     const msg = { role: ROLE.ASSISTANT };
     if (textParts.length > 0) {
-      msg.content = collapseTextParts(textParts);
+      msg.content = hasInlineText ? textParts : collapseTextParts(textParts);
     }
     if (reasoningContent) {
       msg.reasoning_content = reasoningContent;
@@ -218,7 +234,7 @@ function convertContent(content) {
   if (textParts.length > 0 || reasoningContent) {
     const msg = { role };
     if (textParts.length > 0) {
-      msg.content = collapseTextParts(textParts);
+      msg.content = hasInlineText ? textParts : collapseTextParts(textParts);
     }
     if (reasoningContent) {
       msg.reasoning_content = reasoningContent;

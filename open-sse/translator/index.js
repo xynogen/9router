@@ -100,6 +100,7 @@ export function translateRequest(sourceFormat, targetFormat, model, body, stream
 
   const translationOptions = {
     preserveCacheControl: targetFormat === FORMATS.OPENAI && !!PROVIDERS[provider]?.quirks?.preserveCacheControl,
+    preserveTextParts: sourceFormat === FORMATS.ANTIGRAVITY && body?.request?.contents?.some((content) => content.parts?.some((part) => part.inlineData)),
   };
 
   // If same format, skip translation steps

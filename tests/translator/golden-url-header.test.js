@@ -34,6 +34,8 @@ const VOLATILE_HEADERS = new Set([
 function sanitize(headers) {
   const out = {};
   for (const [k, v] of Object.entries(headers)) {
+    if (k === "X-PLATFORM") { out[k] = "<PLATFORM>"; continue; }
+    if (k === "X-Msh-Device-Model") { out[k] = "<DEVICE-MODEL>"; continue; }
     if (VOLATILE_HEADERS.has(k.toLowerCase())) { out[k] = "<VOLATILE>"; continue; }
     out[k] = typeof v === "string"
       ? v.replace(/Bearer .+/, "Bearer <TOK>")
