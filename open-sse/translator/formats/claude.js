@@ -239,24 +239,7 @@ function hasForeignServerToolUseId(block) {
 // 3. bare content-block objects (content: {block} instead of [{block}]) → wrapped first
 // 4. role "system" messages (mid-conversation-system beta) → only top-level system is allowed
 // 5. server_tool_use blocks carrying a foreign (non-srvtoolu_) id → rejected outright
-const MID_CONVERSATION_SYSTEM_MODEL = /^claude-(opus|fable|sonnet-5-5|haiku-5-5)/;
-
-// Keep system turns only for models and request shapes that support the beta.
-export function shouldUseMidConversationSystem(body, model = "") {
-  const hasSystem = typeof body?.system === "string"
-    ? body.system.trim().length > 0
-    : Array.isArray(body?.system) && body.system.length > 0;
-  const hasTools = Array.isArray(body?.tools) && body.tools.length > 0;
-  const messages = Array.isArray(body?.messages) ? body.messages : [];
-  const firstSystem = messages.findIndex((message) => message?.role === ROLE.SYSTEM);
-  const hasUserBefore = firstSystem > 0 && messages
-    .slice(0, firstSystem)
-    .some((message) => message?.role === ROLE.USER);
-  return hasSystem && hasTools && hasUserBefore && MID_CONVERSATION_SYSTEM_MODEL.test(String(model));
-}
-
-export function normalizeClaudePassthrough(body, model = "", provider = null) {
-  const keepSystemRole = provider === "claude" && shouldUseMidConversationSystem(body, model);
+export function normalizeClaudePassthrough(body, model = "") {
   if (!body || typeof body !== "object") return body;
 
   // 1. Downgrade adaptive thinking for models that don't support it
@@ -289,9 +272,8 @@ export function normalizeClaudePassthrough(body, model = "", provider = null) {
   // 4. Fold mid-conversation system messages into the neighbouring turn.
   // Hoisting them into body.system would insert volatile content (token counters,
   // reminders) ahead of the whole conversation and invalidate the prefix cache on
-  // every request. Folding in place keeps the cached prefix stable. Models that
-  // accept the mid-conversation-system beta keep the role intact instead.
-  if (Array.isArray(body.messages) && !keepSystemRole) {
+  // every request. Folding in place keeps the cached prefix stable.
+  if (Array.isArray(body.messages)) {
     const messages = [];
     for (const msg of body.messages) {
       if (msg.role !== ROLE.SYSTEM) {
