@@ -10,7 +10,7 @@ import { proxyAwareFetch } from "../utils/proxyFetch.js";
 import { injectReasoningContent } from "../utils/reasoningContentInjector.js";
 import { stripUnsupportedParams } from "../translator/concerns/paramSupport.js";
 import { extractClaudeSessionIdFromUserId } from "../utils/claudeCloaking.js";
-import { wantsGeminiLongDecode, withGeminiLongDecode } from "../utils/geminiLongDecode.js";
+import { getGeminiLongDecodeHops, withGeminiLongDecode } from "../utils/geminiLongDecode.js";
 
 // Auth header descriptors — derived from registry transport.auth, fallback to hardcoded defaults.
 const BEARER = { combined: true, header: "Authorization", scheme: "bearer" };
@@ -102,10 +102,11 @@ export class DefaultExecutor extends BaseExecutor {
   async execute(args) {
     const result = await super.execute(args);
     if (this.config.format !== "gemini" || !result?.response?.ok) return result;
-    if (!wantsGeminiLongDecode(this.provider, args.model, result.transformedBody?.generationConfig)) return result;
+    const maxHops = getGeminiLongDecodeHops(this.provider, args.model, result.transformedBody?.generationConfig, args.stream);
+    if (!maxHops) return result;
     const nextHop = async (continuationToken) =>
       (await super.execute({ ...args, body: { ...args.body, continuationToken } })).response;
-    return withGeminiLongDecode(result, { stream: args.stream, nextHop, signal: args.signal, log: args.log });
+    return withGeminiLongDecode(result, { stream: args.stream, maxHops, nextHop, signal: args.signal, log: args.log });
   }
 
   transformRequest(model, body, stream, credentials) {
@@ -119,8 +120,25 @@ export class DefaultExecutor extends BaseExecutor {
         delete transformed.stream_options;
       }
       // quirk: some openai-compatible providers reject Anthropic's client_metadata field
-      if (this.config.quirks?.dropClientMetadata) {
+      const quirks = this.config?.quirks;
+      if (quirks?.dropClientMetadata && transformed.client_metadata !== undefined) {
+        if (transformed === body) transformed = { ...transformed };
         delete transformed.client_metadata;
+      }
+      const forceNonEmptyModels = quirks?.forceNonEmptyContentModels;
+      const targetModel = transformed.model || model;
+      if (Array.isArray(forceNonEmptyModels) && forceNonEmptyModels.includes(targetModel)) {
+        if (transformed === body) transformed = { ...transformed };
+        const existingKwargs =
+          transformed.chat_template_kwargs &&
+          typeof transformed.chat_template_kwargs === "object" &&
+          !Array.isArray(transformed.chat_template_kwargs)
+            ? transformed.chat_template_kwargs
+            : {};
+        transformed.chat_template_kwargs = {
+          ...existingKwargs,
+          force_nonempty_content: true,
+        };
       }
       stripUnsupportedParams(this.provider, model, transformed);
     }
@@ -311,7 +329,10 @@ export class DefaultExecutor extends BaseExecutor {
       clinepass: () => this.refreshCline(credentials.refreshToken, proxyOptions),
       kimi: () => this.refreshKimi(credentials, proxyOptions),
       "kimi-coding": () => this.refreshKimi(credentials, proxyOptions),
-      kilocode: () => this.refreshKilocode(credentials.refreshToken, proxyOptions)
+      kilocode: () => this.refreshKilocode(credentials.refreshToken, proxyOptions),
+      // Console device grant is JSON, declared by oauth.refresh.encoding
+      "opencode-go": () => this.refreshFromGrant(credentials, proxyOptions),
+      "opencode-zen": () => this.refreshFromGrant(credentials, proxyOptions)
     };
 
     const refresher = refreshers[this.provider];

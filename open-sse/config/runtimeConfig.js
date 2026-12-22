@@ -23,6 +23,21 @@ export const CACHE_TTL = {
   modelAlias: 3600  // 1 hour
 };
 
+// Bound capture independently from client-supplied native history.
+const REPLAY_FRAME_CHARS = 2 * 1024 * 1024;
+export const THINKING_LIMITS = {
+  frameChars: REPLAY_FRAME_CHARS,
+  streamChars: 4 * REPLAY_FRAME_CHARS,
+  nativeChars: 32 * 1024 * 1024,
+  items: 256,
+  entryBytes: 3 * 1024 * 1024,
+  ttlMs: 7 * 24 * 60 * 60 * 1000,
+  cleanupMs: 60 * 60 * 1000,
+  maxRows: 30_000,
+  maxBytes: 128 * 1024 * 1024,
+  maxSqlJsBytes: 4 * 1024 * 1024,
+};
+
 // Memory management config
 export const MEMORY_CONFIG = {
   sessionTtlMs: 2 * 60 * 60 * 1000,
@@ -51,6 +66,9 @@ export const SEARXNG_URL = envUrl("SEARXNG_URL", "http://localhost:8888/search")
 // Inter-chunk stall timeout (once tokens are flowing). Generous headroom so
 // slow reasoning models aren't aborted mid-stream. Env: STREAM_STALL_TIMEOUT_MS.
 export const STREAM_STALL_TIMEOUT_MS = envMs("STREAM_STALL_TIMEOUT_MS", 360 * 1000);
+
+// Idle deadline for Responses SSE buffered into a non-streaming reply.
+export const RESPONSES_JSON_IDLE_TIMEOUT_MS = envMs("RESPONSES_JSON_IDLE_TIMEOUT_MS", 120 * 1000);
 
 // Time-to-first-token timeout (prompt prefill). Env: STREAM_FIRST_CHUNK_TIMEOUT_MS.
 export const STREAM_FIRST_CHUNK_TIMEOUT_MS = envMs("STREAM_FIRST_CHUNK_TIMEOUT_MS", 200 * 1000);

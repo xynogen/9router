@@ -1,11 +1,7 @@
 import http from "http";
 import { URL } from "url";
-import {
-  CODEX_CONFIG,
-  TRAE_CONFIG,
-  WINDSURF_CONFIG,
-  ZED_HOSTED_CONFIG,
-} from "../constants/oauth.js";
+import { CODEX_CONFIG, TRAE_CONFIG, WINDSURF_CONFIG, ZED_HOSTED_CONFIG } from "../constants/oauth.js";
+import { CHATGPT_FIXED_PORT } from "open-sse/config/chatgpt.js";
 
 // Loopback origin guard for local callback proxies.
 // Legit OAuth redirects are top-level navigations (no `Origin` header); a cross-site
@@ -15,6 +11,7 @@ function isLoopbackOrigin(origin) {
   if (!origin) return true; // navigation redirect — allow
   return /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin);
 }
+
 
 /**
  * Start a local HTTP server to receive OAuth callback
@@ -92,11 +89,7 @@ export function startLocalServer(onCallback, fixedPort = null) {
 
     server.on("error", (err) => {
       if (err.code === "EADDRINUSE" && fixedPort) {
-        reject(
-          new Error(
-            `Port ${fixedPort} is already in use. Please close other applications using this port.`,
-          ),
-        );
+        reject(new Error(`Port ${fixedPort} is already in use. Please close other applications using this port.`));
       } else {
         reject(err);
       }
@@ -224,9 +217,7 @@ export function startCodexProxy(appPort) {
       if (session) {
         try {
           if (errorParam) {
-            throw new Error(
-              url.searchParams.get("error_description") || errorParam,
-            );
+            throw new Error(url.searchParams.get("error_description") || errorParam);
           }
           if (!code) throw new Error("No authorization code received");
 
@@ -239,7 +230,7 @@ export function startCodexProxy(appPort) {
             code,
             session.redirectUri,
             session.codeVerifier,
-            state,
+            state
           );
           const connection = await createProviderConnection({
             provider: "codex",
@@ -277,10 +268,7 @@ export function startCodexProxy(appPort) {
 
     server.listen(CODEX_PORT, "127.0.0.1", () => {
       codexProxyServer = server;
-      codexProxyTimeout = setTimeout(
-        () => stopCodexProxy(),
-        CODEX_PROXY_TIMEOUT_MS,
-      );
+      codexProxyTimeout = setTimeout(() => stopCodexProxy(), CODEX_PROXY_TIMEOUT_MS);
       resolve({ success: true });
     });
 
@@ -372,9 +360,7 @@ export function startXaiProxy(appPort) {
       if (session) {
         try {
           if (errorParam) {
-            throw new Error(
-              url.searchParams.get("error_description") || errorParam,
-            );
+            throw new Error(url.searchParams.get("error_description") || errorParam);
           }
           if (!code) throw new Error("No authorization code received");
 
@@ -386,7 +372,7 @@ export function startXaiProxy(appPort) {
             code,
             session.redirectUri,
             session.codeVerifier,
-            state,
+            state
           );
           const connection = await createProviderConnection({
             provider: "xai",
@@ -470,26 +456,18 @@ export function getTraeSessionStatus(state) {
   return traeSession;
 }
 export function clearTraeSession(state) {
-  if (!state || (traeSession && traeSession.state === state))
-    traeSession = null;
+  if (!state || (traeSession && traeSession.state === state)) traeSession = null;
 }
 
 export function startTraeProxy() {
   return new Promise((resolve) => {
     if (traeProxyServer) {
-      resolve({
-        success: true,
-        port: traeProxyPort,
-        callbackUrl: `http://127.0.0.1:${traeProxyPort}${TRAE_CONFIG.callbackPath}`,
-      });
+      resolve({ success: true, port: traeProxyPort, callbackUrl: `http://127.0.0.1:${traeProxyPort}${TRAE_CONFIG.callbackPath}` });
       return;
     }
     const server = http.createServer(async (req, res) => {
       const url = new URL(req.url, "http://localhost");
-      if (
-        url.pathname !== TRAE_CONFIG.callbackPath &&
-        url.pathname !== "/auth/callback"
-      ) {
+      if (url.pathname !== TRAE_CONFIG.callbackPath && url.pathname !== "/auth/callback") {
         res.writeHead(404);
         res.end("Not found");
         return;
@@ -548,31 +526,16 @@ export function startTraeProxy() {
     server.listen(0, "127.0.0.1", () => {
       traeProxyServer = server;
       traeProxyPort = server.address().port;
-      traeProxyTimeout = setTimeout(
-        () => stopTraeProxy(),
-        TRAE_CONFIG.oauthTimeoutMs,
-      );
-      resolve({
-        success: true,
-        port: traeProxyPort,
-        callbackUrl: `http://127.0.0.1:${traeProxyPort}${TRAE_CONFIG.callbackPath}`,
-      });
+      traeProxyTimeout = setTimeout(() => stopTraeProxy(), TRAE_CONFIG.oauthTimeoutMs);
+      resolve({ success: true, port: traeProxyPort, callbackUrl: `http://127.0.0.1:${traeProxyPort}${TRAE_CONFIG.callbackPath}` });
     });
-    server.on("error", (err) =>
-      resolve({ success: false, reason: err.message }),
-    );
+    server.on("error", (err) => resolve({ success: false, reason: err.message }));
   });
 }
 
 export function stopTraeProxy() {
-  if (traeProxyTimeout) {
-    clearTimeout(traeProxyTimeout);
-    traeProxyTimeout = null;
-  }
-  if (traeProxyServer) {
-    traeProxyServer.close();
-    traeProxyServer = null;
-  }
+  if (traeProxyTimeout) { clearTimeout(traeProxyTimeout); traeProxyTimeout = null; }
+  if (traeProxyServer) { traeProxyServer.close(); traeProxyServer = null; }
   traeProxyPort = null;
 }
 
@@ -597,18 +560,13 @@ export function getWindsurfSessionStatus(state) {
   return windsurfSession;
 }
 export function clearWindsurfSession(state) {
-  if (!state || (windsurfSession && windsurfSession.state === state))
-    windsurfSession = null;
+  if (!state || (windsurfSession && windsurfSession.state === state)) windsurfSession = null;
 }
 
 export function startWindsurfProxy() {
   return new Promise((resolve) => {
     if (windsurfProxyServer) {
-      resolve({
-        success: true,
-        port: windsurfProxyPort,
-        callbackUrl: `http://127.0.0.1:${windsurfProxyPort}${WINDSURF_CONFIG.callbackPath}`,
-      });
+      resolve({ success: true, port: windsurfProxyPort, callbackUrl: `http://127.0.0.1:${windsurfProxyPort}${WINDSURF_CONFIG.callbackPath}` });
       return;
     }
     const server = http.createServer(async (req, res) => {
@@ -621,9 +579,7 @@ export function startWindsurfProxy() {
       const session = windsurfSession;
       if (!session) {
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-        res.end(
-          renderCodexResultPage(false, "No active Windsurf login session"),
-        );
+        res.end(renderCodexResultPage(false, "No active Windsurf login session"));
         return;
       }
       // Anti-CSRF: reject cross-origin fetches, and require state present + matching.
@@ -645,13 +601,7 @@ export function startWindsurfProxy() {
       try {
         const { exchangeTokens } = await import("../providers.js");
         const { createProviderConnection } = await import("@/models");
-        const tokenData = await exchangeTokens(
-          "windsurf",
-          rawCallback,
-          null,
-          null,
-          session.state,
-        );
+        const tokenData = await exchangeTokens("windsurf", rawCallback, null, null, session.state);
         const connection = await createProviderConnection({
           provider: "windsurf",
           authType: "api_key",
@@ -675,31 +625,16 @@ export function startWindsurfProxy() {
     server.listen(0, "127.0.0.1", () => {
       windsurfProxyServer = server;
       windsurfProxyPort = server.address().port;
-      windsurfProxyTimeout = setTimeout(
-        () => stopWindsurfProxy(),
-        WINDSURF_CONFIG.oauthTimeoutMs,
-      );
-      resolve({
-        success: true,
-        port: windsurfProxyPort,
-        callbackUrl: `http://127.0.0.1:${windsurfProxyPort}${WINDSURF_CONFIG.callbackPath}`,
-      });
+      windsurfProxyTimeout = setTimeout(() => stopWindsurfProxy(), WINDSURF_CONFIG.oauthTimeoutMs);
+      resolve({ success: true, port: windsurfProxyPort, callbackUrl: `http://127.0.0.1:${windsurfProxyPort}${WINDSURF_CONFIG.callbackPath}` });
     });
-    server.on("error", (err) =>
-      resolve({ success: false, reason: err.message }),
-    );
+    server.on("error", (err) => resolve({ success: false, reason: err.message }));
   });
 }
 
 export function stopWindsurfProxy() {
-  if (windsurfProxyTimeout) {
-    clearTimeout(windsurfProxyTimeout);
-    windsurfProxyTimeout = null;
-  }
-  if (windsurfProxyServer) {
-    windsurfProxyServer.close();
-    windsurfProxyServer = null;
-  }
+  if (windsurfProxyTimeout) { clearTimeout(windsurfProxyTimeout); windsurfProxyTimeout = null; }
+  if (windsurfProxyServer) { windsurfProxyServer.close(); windsurfProxyServer = null; }
   windsurfProxyPort = null;
 }
 
@@ -751,12 +686,7 @@ export function startZedProxy(preferredPort = 0) {
       for (const k of ["access_token", "user_id", "code_verifier", "state"]) {
         if (redacted[k]) redacted[k] = "<redacted>";
       }
-      console.log(
-        "[Zed proxy]",
-        req.method,
-        url.pathname,
-        JSON.stringify(redacted),
-      );
+      console.log("[Zed proxy]", req.method, url.pathname, JSON.stringify(redacted));
       if (url.pathname !== "/" && url.pathname !== "/callback") {
         res.writeHead(404);
         res.end("Not found");
@@ -791,9 +721,7 @@ export function startZedProxy(preferredPort = 0) {
       }
       // Pass raw callback path+query to exchangeTokens → parseZedCallbackPayload.
       // codeVerifier carries the encoded RSA private key for decryption.
-      const rawCallback = url.search
-        ? `${url.pathname}?${url.searchParams.toString()}`
-        : url.pathname;
+      const rawCallback = url.search ? `${url.pathname}?${url.searchParams.toString()}` : url.pathname;
       try {
         const { exchangeTokens } = await import("../providers.js");
         const { createProviderConnection } = await import("@/models");
@@ -836,16 +764,9 @@ export function startZedProxy(preferredPort = 0) {
         server.listen(0, "127.0.0.1", () => {
           zedProxyServer = server;
           zedProxyPort = server.address().port;
-          zedProxyTimeout = setTimeout(
-            () => stopZedProxy(),
-            ZED_HOSTED_CONFIG.oauthTimeoutMs,
-          );
+          zedProxyTimeout = setTimeout(() => stopZedProxy(), ZED_HOSTED_CONFIG.oauthTimeoutMs);
           console.log(`[Zed proxy] listening on random port ${zedProxyPort}`);
-          resolve({
-            success: true,
-            port: zedProxyPort,
-            callbackUrl: `http://127.0.0.1:${zedProxyPort}/`,
-          });
+          resolve({ success: true, port: zedProxyPort, callbackUrl: `http://127.0.0.1:${zedProxyPort}/` });
         });
       } else {
         console.log(`[Zed proxy] listen error: ${err.message}`);
@@ -855,30 +776,17 @@ export function startZedProxy(preferredPort = 0) {
     server.listen(tryPort, "127.0.0.1", () => {
       zedProxyServer = server;
       zedProxyPort = server.address().port;
-      zedProxyTimeout = setTimeout(() => {
-        console.log("[Zed proxy] timeout, stopping");
-        stopZedProxy();
-      }, ZED_HOSTED_CONFIG.oauthTimeoutMs);
+      zedProxyTimeout = setTimeout(() => { console.log("[Zed proxy] timeout, stopping"); stopZedProxy(); }, ZED_HOSTED_CONFIG.oauthTimeoutMs);
       console.log(`[Zed proxy] listening on port ${zedProxyPort}`);
-      resolve({
-        success: true,
-        port: zedProxyPort,
-        callbackUrl: `http://127.0.0.1:${zedProxyPort}/`,
-      });
+      resolve({ success: true, port: zedProxyPort, callbackUrl: `http://127.0.0.1:${zedProxyPort}/` });
     });
   });
 }
 
 export function stopZedProxy() {
   console.log(`[Zed proxy] stopping (port ${zedProxyPort || "-"})`);
-  if (zedProxyTimeout) {
-    clearTimeout(zedProxyTimeout);
-    zedProxyTimeout = null;
-  }
-  if (zedProxyServer) {
-    zedProxyServer.close();
-    zedProxyServer = null;
-  }
+  if (zedProxyTimeout) { clearTimeout(zedProxyTimeout); zedProxyTimeout = null; }
+  if (zedProxyServer) { zedProxyServer.close(); zedProxyServer = null; }
   zedProxyPort = null;
 }
 
@@ -968,29 +876,18 @@ export function startXiaomiMimoProxy() {
 
       if (!u) {
         res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
-        res.end(
-          renderXiaomiMimoResultPage(
-            false,
-            "Missing encrypted payload (u parameter).",
-          ),
-        );
+        res.end(renderXiaomiMimoResultPage(false, "Missing encrypted payload (u parameter)."));
         return;
       }
 
       // Try each pending session's private key — the callback URL carries no
       // state param, so we attempt decryption with every pending key.
-      const pendingSessions = [...xiaomiMimoSessions.entries()].filter(
-        ([, s]) => s.status === "pending",
-      );
+      const pendingSessions = [...xiaomiMimoSessions.entries()]
+        .filter(([, s]) => s.status === "pending");
 
       if (pendingSessions.length === 0) {
         res.writeHead(500, { "Content-Type": "text/html; charset=utf-8" });
-        res.end(
-          renderXiaomiMimoResultPage(
-            false,
-            "No active OAuth session. Please restart the login flow.",
-          ),
-        );
+        res.end(renderXiaomiMimoResultPage(false, "No active OAuth session. Please restart the login flow."));
         return;
       }
 
@@ -1029,12 +926,7 @@ export function startXiaomiMimoProxy() {
         }
 
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-        res.end(
-          renderXiaomiMimoResultPage(
-            true,
-            "Xiaomi account linked. You can close this tab.",
-          ),
-        );
+        res.end(renderXiaomiMimoResultPage(true, "Xiaomi account linked. You can close this tab."));
         console.log("[xiaomi-mimo oauth] callback decrypted, uid:", result.uid);
       } catch (err) {
         console.error("[xiaomi-mimo oauth] decrypt failed:", err.message);
@@ -1043,12 +935,7 @@ export function startXiaomiMimoProxy() {
           session.error = err.message;
         }
         res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
-        res.end(
-          renderXiaomiMimoResultPage(
-            false,
-            `Decryption failed: ${err.message}`,
-          ),
-        );
+        res.end(renderXiaomiMimoResultPage(false, `Decryption failed: ${err.message}`));
       }
     });
 
@@ -1064,9 +951,7 @@ export function startXiaomiMimoProxy() {
         console.log("[xiaomi-mimo oauth] timeout, stopping");
         stopXiaomiMimoProxy();
       }, 300000);
-      console.log(
-        `[xiaomi-mimo oauth] listening on port ${xiaomiMimoProxyPort}`,
-      );
+      console.log(`[xiaomi-mimo oauth] listening on port ${xiaomiMimoProxyPort}`);
       resolve({
         success: true,
         port: xiaomiMimoProxyPort,
@@ -1077,20 +962,416 @@ export function startXiaomiMimoProxy() {
 }
 
 export function stopXiaomiMimoProxy() {
-  console.log(
-    `[xiaomi-mimo oauth] stopping (port ${xiaomiMimoProxyPort || "-"})`,
-  );
-  if (xiaomiMimoProxyTimeout) {
-    clearTimeout(xiaomiMimoProxyTimeout);
-    xiaomiMimoProxyTimeout = null;
-  }
-  if (xiaomiMimoProxyServer) {
-    xiaomiMimoProxyServer.close();
-    xiaomiMimoProxyServer = null;
-  }
+  console.log(`[xiaomi-mimo oauth] stopping (port ${xiaomiMimoProxyPort || "-"})`);
+  if (xiaomiMimoProxyTimeout) { clearTimeout(xiaomiMimoProxyTimeout); xiaomiMimoProxyTimeout = null; }
+  if (xiaomiMimoProxyServer) { xiaomiMimoProxyServer.close(); xiaomiMimoProxyServer = null; }
   xiaomiMimoProxyPort = null;
   // No callback can arrive once the listener is down, so drop every pending
   // session — each holds an X25519 private key and they would otherwise
   // accumulate for the process lifetime (one per /authorize call).
   xiaomiMimoSessions.clear();
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Google AI Ultra plan proxy — dynamic loopback port on 127.0.0.1.
+// RFC 8252 loopback redirect: Google's Desktop client accepts any 127.0.0.1
+// port, so the sign-in never depends on the dashboard's origin or on relaying
+// the code back through postMessage/localStorage. The proxy exchanges the code
+// and saves the connection server-side, then renders the result page.
+// ───────────────────────────────────────────────────────────────────────────
+
+let googleAiPlanProxyServer = null;
+let googleAiPlanProxyTimeout = null;
+let googleAiPlanProxyPort = null;
+const GOOGLE_AI_PLAN_CALLBACK_PATH = "/oauth2callback";
+// Consent (and an optional plan-upgrade checkout) can take several minutes.
+const GOOGLE_AI_PLAN_PROXY_TIMEOUT_MS = 600000;
+const googleAiPlanSessions = new Map();
+
+export function registerGoogleAiPlanSession({ state, codeVerifier, redirectUri, reconnectConnectionId }) {
+  if (!state || !codeVerifier || !redirectUri) return false;
+  // Only the loopback URL this listener owns may be exchanged: the redirect URI
+  // is echoed verbatim to Google's token endpoint.
+  const expectedRedirect = googleAiPlanProxyPort
+    ? `http://127.0.0.1:${googleAiPlanProxyPort}${GOOGLE_AI_PLAN_CALLBACK_PATH}`
+    : null;
+  if (!expectedRedirect || redirectUri !== expectedRedirect) return false;
+  // Attempts reduce with TTL pruning; the map must outlive the listener stop so
+  // the modal can still poll the final status after the proxy exchanges.
+  const now = Date.now();
+  for (const [key, entry] of googleAiPlanSessions) {
+    if (now - entry.createdAt > GOOGLE_AI_PLAN_PROXY_TIMEOUT_MS) googleAiPlanSessions.delete(key);
+  }
+  googleAiPlanSessions.set(state, {
+    codeVerifier,
+    redirectUri,
+    reconnectConnectionId: reconnectConnectionId || null,
+    status: "pending",
+    createdAt: Date.now(),
+  });
+  return true;
+}
+
+export function getGoogleAiPlanSessionStatus(state) {
+  const session = googleAiPlanSessions.get(state);
+  if (!session) return null;
+  if (Date.now() - session.createdAt > GOOGLE_AI_PLAN_PROXY_TIMEOUT_MS && !session.completion) {
+    clearGoogleAiPlanSession(state);
+    return null;
+  }
+  return session;
+}
+
+export function clearGoogleAiPlanSession(state) {
+  googleAiPlanSessions.delete(state);
+}
+
+/** Reconnect: refresh the stored tokens in place, keeping id/name/priority. */
+async function saveGoogleAiPlanReconnect(connectionId, tokenData) {
+  const { getProviderConnectionById, updateProviderConnection } = await import("@/models");
+  const existing = await getProviderConnectionById(connectionId);
+  if (!existing || existing.provider !== "google-ai-plan") {
+    throw new Error("Connection to reconnect not found for this provider");
+  }
+  const { providerSpecificData, expiresAt, ...tokenFields } = tokenData;
+  const fresh = Object.fromEntries(Object.entries(tokenFields).filter(([, v]) => v != null));
+  const updated = await updateProviderConnection(existing.id, {
+    ...fresh,
+    expiresAt: expiresAt || null,
+    // Same reset the generic reconnect path applies after a fresh exchange.
+    testStatus: "active",
+    ...(providerSpecificData
+      ? { providerSpecificData: { ...(existing.providerSpecificData || {}), ...providerSpecificData } }
+      : {}),
+  });
+  return updated || existing;
+}
+
+// Both the loopback listener and the dashboard paste use the registered
+// attempt and share the same in-flight exchange (authorization codes are single-use).
+export async function completeGoogleAiPlanSession(state, code) {
+  const session = getGoogleAiPlanSessionStatus(state);
+  if (!session) throw new Error("Google AI Ultra sign-in expired. Start sign-in again.");
+  if (session.status === "done") return session;
+  if (session.status === "error") throw new Error(session.error);
+  if (!code) throw new Error("No authorization code received");
+  if (!session.completion) {
+    session.completion = (async () => {
+      try {
+        const { exchangeTokens } = await import("../providers.js");
+        const { createProviderConnection } = await import("@/models");
+        const tokenData = await exchangeTokens("google-ai-plan", code, session.redirectUri, session.codeVerifier, state);
+        const expiresAt = tokenData.expiresIn
+          ? new Date(Date.now() + tokenData.expiresIn * 1000).toISOString()
+          : null;
+        const connection = session.reconnectConnectionId
+          ? await saveGoogleAiPlanReconnect(session.reconnectConnectionId, { ...tokenData, expiresAt })
+          : await createProviderConnection({
+              provider: "google-ai-plan",
+              authType: "oauth",
+              ...tokenData,
+              expiresAt,
+              testStatus: "active",
+            });
+        session.status = "done";
+        session.connectionId = connection.id;
+        session.email = connection.email;
+        return session;
+      } catch (err) {
+        session.status = "error";
+        session.error = err.message;
+        throw err;
+      } finally {
+        delete session.completion;
+        delete session.codeVerifier;
+      }
+    })();
+  }
+  return session.completion;
+}
+
+export function startGoogleAiPlanProxy() {
+  return new Promise((resolve) => {
+    if (googleAiPlanProxyServer) {
+      if (googleAiPlanProxyTimeout) clearTimeout(googleAiPlanProxyTimeout);
+      googleAiPlanProxyTimeout = setTimeout(() => stopGoogleAiPlanProxy(), GOOGLE_AI_PLAN_PROXY_TIMEOUT_MS);
+      resolve({
+        success: true,
+        port: googleAiPlanProxyPort,
+        callbackUrl: `http://127.0.0.1:${googleAiPlanProxyPort}${GOOGLE_AI_PLAN_CALLBACK_PATH}`,
+      });
+      return;
+    }
+
+    const server = http.createServer(async (req, res) => {
+      const url = new URL(req.url, "http://localhost");
+      if (url.pathname !== GOOGLE_AI_PLAN_CALLBACK_PATH && url.pathname !== "/callback") {
+        res.writeHead(404);
+        res.end("Not found");
+        return;
+      }
+
+      const code = url.searchParams.get("code");
+      const state = url.searchParams.get("state");
+      const errorParam = url.searchParams.get("error");
+      const session = state ? getGoogleAiPlanSessionStatus(state) : null;
+
+      // A stray prefetch or a superseded attempt must not settle the live flow.
+      if (!session) {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(renderCodexResultPage(false, "No active Google AI Ultra sign-in for this callback. Start the sign-in again."));
+        return;
+      }
+      // Anti-CSRF: genuine redirects are top-level navigations and carry no Origin.
+      if (!isLoopbackOrigin(req.headers.origin)) {
+        res.writeHead(403, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(renderCodexResultPage(false, "Cross-origin callback rejected"));
+        return;
+      }
+      // A reload/stray hit after the exchange must not replay a spent code and
+      // flip the settled session to "error".
+      if (session.status === "done") {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(renderCodexResultPage(true, "Sign-in already completed. You can close this window."));
+        return;
+      }
+
+      try {
+        if (errorParam) throw new Error(url.searchParams.get("error_description") || errorParam);
+        if (!code) throw new Error("No authorization code received");
+
+        await completeGoogleAiPlanSession(state, code);
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(renderCodexResultPage(true, "You can close this window."));
+        stopGoogleAiPlanProxy();
+      } catch (err) {
+        // Keep listening: a retry reuses this listener, and the modal close or
+        // the idle timeout bounds it when the user gives up.
+        session.status = "error";
+        session.error = err.message;
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(renderCodexResultPage(false, err.message));
+      }
+    });
+
+    server.on("error", (err) => {
+      resolve({ success: false, reason: err.message });
+    });
+
+    server.listen(0, "127.0.0.1", () => {
+      googleAiPlanProxyServer = server;
+      googleAiPlanProxyPort = server.address().port;
+      googleAiPlanProxyTimeout = setTimeout(() => stopGoogleAiPlanProxy(), GOOGLE_AI_PLAN_PROXY_TIMEOUT_MS);
+      resolve({
+        success: true,
+        port: googleAiPlanProxyPort,
+        callbackUrl: `http://127.0.0.1:${googleAiPlanProxyPort}${GOOGLE_AI_PLAN_CALLBACK_PATH}`,
+      });
+    });
+  });
+}
+
+export function stopGoogleAiPlanProxy() {
+  if (googleAiPlanProxyTimeout) { clearTimeout(googleAiPlanProxyTimeout); googleAiPlanProxyTimeout = null; }
+  if (googleAiPlanProxyServer) { googleAiPlanProxyServer.close(); googleAiPlanProxyServer = null; }
+  googleAiPlanProxyPort = null;
+}
+
+
+// ───────────────────────────────────────────────────────────────────────────
+// ChatGPT (SIWC) fixed-port proxy on 127.0.0.1:1456
+// The authorize redirect must be a loopback /auth/callback, and the token
+// exchange needs the client_id ChatGPT issues in that redirect.
+// ───────────────────────────────────────────────────────────────────────────
+
+let chatgptProxyServer = null;
+let chatgptProxyTimeout = null;
+const CHATGPT_PROXY_TIMEOUT_MS = 300000; // 5 minutes
+const CHATGPT_PROXY_PORT = CHATGPT_FIXED_PORT;
+const chatgptPendingExchanges = new Map();
+
+// OpenAI issues this host's ChatGPT client id (oaiapp_…) only on the callback.
+// A failed code exchange must not lose it: the next sign-in has to reuse the
+// registration instead of starting another dynamic one.
+const CHATGPT_CLIENT_ID_RE = /^oaiapp_[A-Za-z0-9_-]+$/;
+let chatgptIssuedClientId = "";
+
+export function rememberChatGptClientId(clientId) {
+  if (typeof clientId === "string" && CHATGPT_CLIENT_ID_RE.test(clientId)) chatgptIssuedClientId = clientId;
+  return chatgptIssuedClientId;
+}
+
+export function getChatGptClientId() {
+  return chatgptIssuedClientId;
+}
+
+export function registerChatGptSession({ state, codeVerifier, redirectUri, nonce, reconnectConnectionId }) {
+  if (!state || !codeVerifier || !redirectUri || !nonce) return false;
+  const cutoff = Date.now() - CHATGPT_PROXY_TIMEOUT_MS;
+  for (const [key, entry] of chatgptPendingExchanges) {
+    if (entry.createdAt < cutoff) chatgptPendingExchanges.delete(key);
+  }
+  chatgptPendingExchanges.set(state, {
+    codeVerifier,
+    redirectUri,
+    nonce,
+    reconnectConnectionId: reconnectConnectionId || null,
+    status: "pending",
+    createdAt: Date.now(),
+  });
+  // A reused listener keeps the original deadline; restart it for this attempt.
+  if (chatgptProxyServer && chatgptProxyTimeout) {
+    clearTimeout(chatgptProxyTimeout);
+    chatgptProxyTimeout = setTimeout(() => stopChatGptProxy(), CHATGPT_PROXY_TIMEOUT_MS);
+  }
+  return true;
+}
+
+export function getChatGptSessionStatus(state) {
+  return chatgptPendingExchanges.get(state) || null;
+}
+
+export function clearChatGptSession(state) {
+  chatgptPendingExchanges.delete(state);
+}
+
+export function stopChatGptProxy() {
+  if (chatgptProxyTimeout) {
+    clearTimeout(chatgptProxyTimeout);
+    chatgptProxyTimeout = null;
+  }
+  if (chatgptProxyServer) {
+    chatgptProxyServer.close();
+    chatgptProxyServer = null;
+  }
+}
+
+export function startChatGptProxy() {
+  return new Promise((resolve) => {
+    if (chatgptProxyServer) {
+      resolve({ success: true });
+      return;
+    }
+
+    const server = http.createServer(async (req, res) => {
+      const url = new URL(req.url, "http://localhost");
+      if (url.pathname !== "/auth/callback" && url.pathname !== "/callback") {
+        res.writeHead(404);
+        res.end("Not found");
+        return;
+      }
+
+      const code = url.searchParams.get("code");
+      const state = url.searchParams.get("state");
+      // A returning sign-in may omit the issued id; fall back to this host's registration.
+      const clientId = url.searchParams.get("client_id") || getChatGptClientId();
+      const errorParam = url.searchParams.get("error");
+      const session = state ? chatgptPendingExchanges.get(state) : null;
+
+      // Keep the issued registration even if this exchange fails.
+      if (clientId) rememberChatGptClientId(clientId);
+
+      if (!session) {
+        res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(renderCodexResultPage(false, "This sign-in expired or was not started here. Start again."));
+        return;
+      }
+
+      let keepListening = false;
+      try {
+        if (errorParam) throw new Error(url.searchParams.get("error_description") || errorParam);
+        if (!code) throw new Error("No authorization code received");
+
+        const { exchangeTokens } = await import("../providers.js");
+        const { createProviderConnection, getProviderConnectionById, updateProviderConnection } = await import("@/models");
+
+        const tokenData = await exchangeTokens(
+          "chatgpt",
+          code,
+          session.redirectUri,
+          session.codeVerifier,
+          state,
+          { clientId, nonce: session.nonce }
+        );
+        const expiresAt = tokenData.expiresIn
+          ? new Date(Date.now() + tokenData.expiresIn * 1000).toISOString()
+          : null;
+        const testStatus = tokenData.isActive === false ? "unavailable" : "active";
+
+        // Reconnect updates the existing row so its id/name/priority survive.
+        let connection = null;
+        if (session.reconnectConnectionId) {
+          const existing = await getProviderConnectionById(session.reconnectConnectionId);
+          if (existing?.provider === "chatgpt") {
+            // Drop empty values so a sign-in without an email does not blank the stored one.
+            const fresh = Object.fromEntries(Object.entries(tokenData).filter(([, value]) => value != null));
+            connection = await updateProviderConnection(existing.id, {
+              ...fresh,
+              expiresAt,
+              testStatus,
+              providerSpecificData: {
+                ...(existing.providerSpecificData || {}),
+                ...(tokenData.providerSpecificData || {}),
+              },
+            });
+          }
+        }
+        if (!connection) {
+          connection = await createProviderConnection({
+            provider: "chatgpt",
+            authType: "oauth",
+            ...tokenData,
+            expiresAt,
+            testStatus,
+          });
+        }
+
+        session.status = "done";
+        session.connectionId = connection.id;
+        session.email = connection.email;
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(renderCodexResultPage(true, "You can close this window."));
+      } catch (err) {
+        // A one-time code can expire or be spent after the registration
+        // succeeded. OpenAI's own SDK repeats the authorization once with the
+        // issued client id, so send the browser into a fresh attempt instead of
+        // failing outright.
+        if (err?.code === "invalid_grant" && !session.retried && clientId) {
+          try {
+            const { generateAuthData } = await import("../providers.js");
+            const next = await generateAuthData("chatgpt", session.redirectUri, { clientId });
+            // Keep the original state so the modal keeps polling the attempt it
+            // started; only the verifier and nonce are renewed.
+            const authUrl = new URL(next.authUrl);
+            authUrl.searchParams.set("state", state);
+            session.codeVerifier = next.codeVerifier;
+            session.nonce = next.nonce;
+            session.retried = true;
+            keepListening = true;
+            res.writeHead(302, { Location: authUrl.toString() });
+            res.end();
+            return;
+          } catch {
+            // The retry could not be prepared; surface the original failure.
+          }
+        }
+        session.status = "error";
+        session.error = err.message;
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(renderCodexResultPage(false, err.message));
+      } finally {
+        if (!keepListening) stopChatGptProxy();
+      }
+    });
+
+    server.listen(CHATGPT_PROXY_PORT, "127.0.0.1", () => {
+      chatgptProxyServer = server;
+      chatgptProxyTimeout = setTimeout(() => stopChatGptProxy(), CHATGPT_PROXY_TIMEOUT_MS);
+      resolve({ success: true, callbackUrl: `http://127.0.0.1:${CHATGPT_PROXY_PORT}/auth/callback` });
+    });
+
+    server.on("error", (err) => {
+      resolve({ success: false, reason: err.code === "EADDRINUSE" ? "port_busy" : err.message });
+    });
+  });
 }

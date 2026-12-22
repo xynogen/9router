@@ -7,8 +7,35 @@ import fs from "fs/promises";
 import path from "path";
 import os from "os";
 import { DEFAULT_PLUGINS } from "@/shared/constants/coworkPlugins";
+import { claudeCompactConfig, isValidClaudeCompactModel, readCompactHeaders } from "@/shared/constants/cliTools";
 
 const execAsync = promisify(exec);
+
+function setCompactModel(settings, model) {
+  const env = settings.env;
+  if (model) {
+    const { env: compactEnv, ...preferences } = claudeCompactConfig(model, settings);
+    Object.assign(env, compactEnv);
+    Object.assign(settings, preferences);
+    return;
+  }
+
+  const { model: current, other } = readCompactHeaders(env);
+  const previous = settings._9routerCompactRestore;
+  if (!current && !previous) return;
+  if (other) env.ANTHROPIC_CUSTOM_HEADERS = other;
+  else delete env.ANTHROPIC_CUSTOM_HEADERS;
+  if (!previous) return;
+  if (env.CLAUDE_CODE_GATEWAY_HINT_HEADERS === "1") {
+    if (typeof previous.hints === "string") env.CLAUDE_CODE_GATEWAY_HINT_HEADERS = previous.hints;
+    else delete env.CLAUDE_CODE_GATEWAY_HINT_HEADERS;
+  }
+  if (settings.precomputeCompactionEnabled === false) {
+    if (typeof previous.precompute === "boolean") settings.precomputeCompactionEnabled = previous.precompute;
+    else delete settings.precomputeCompactionEnabled;
+  }
+  delete settings._9routerCompactRestore;
+}
 
 // Exa MCP def — reuse from coworkPlugins (DRY).
 const EXA_PLUGIN = DEFAULT_PLUGINS.find((p) => p.name === "exa");
@@ -52,16 +79,14 @@ const writeClaudeJsonMcp = async (mcpServers) => {
   await fs.writeFile(filePath, JSON.stringify(data, null, 2));
 };
 
+
 // Check if claude CLI is installed (via which/where or config file exists)
 const checkClaudeInstalled = async () => {
   try {
     const isWindows = os.platform() === "win32";
     const command = isWindows ? "where claude" : "which claude";
     const env = isWindows
-      ? {
-          ...process.env,
-          PATH: `${process.env.APPDATA}\\npm;${process.env.PATH}`,
-        }
+      ? { ...process.env, PATH: `${process.env.APPDATA}\\npm;${process.env.PATH}` }
       : process.env;
     await execAsync(command, { windowsHide: true, env });
     return true;
@@ -93,7 +118,7 @@ const readSettings = async () => {
 export async function GET() {
   try {
     const isInstalled = await checkClaudeInstalled();
-
+    
     if (!isInstalled) {
       return NextResponse.json({
         installed: false,
@@ -103,13 +128,14 @@ export async function GET() {
     }
 
     const settings = await readSettings();
-    const has9Router = !!settings?.env?.ANTHROPIC_BASE_URL;
+    const has9Router = !!(settings?.env?.ANTHROPIC_BASE_URL);
     const claudeJson = await readClaudeJson();
 
     return NextResponse.json({
       installed: true,
-      settings: settings,
-      has9Router: has9Router,
+      settings,
+      compactModel: readCompactHeaders(settings?.env).model,
+      has9Router,
       exaMcpEnabled: !!claudeJson?.mcpServers?.exa,
       settingsPath: getClaudeSettingsPath(),
     });
@@ -117,7 +143,7 @@ export async function GET() {
     console.log("Error checking claude settings:", error);
     return NextResponse.json(
       { error: "Failed to check claude settings" },
-      { status: 500 },
+      { status: 500 }
     );
   }
 }
@@ -125,13 +151,13 @@ export async function GET() {
 // POST - Backup old fields and write new settings
 export async function POST(request) {
   try {
-    const { env, exaMcpEnabled, autoCompactWindow } = await request.json();
+    const { env, exaMcpEnabled, autoCompactWindow, compactModel } = await request.json();
 
-    if (!env || typeof env !== "object") {
-      return NextResponse.json(
-        { error: "Invalid env object" },
-        { status: 400 },
-      );
+    if (!env || typeof env !== "object" || Array.isArray(env)) {
+      return NextResponse.json({ error: "Invalid env object" }, { status: 400 });
+    }
+    if (compactModel !== undefined && compactModel !== "" && !isValidClaudeCompactModel(compactModel)) {
+      return NextResponse.json({ error: "Invalid compact model" }, { status: 400 });
     }
 
     const settingsPath = getClaudeSettingsPath();
@@ -177,20 +203,17 @@ export async function POST(request) {
     // auto-compact. Only set when a concrete value is chosen; "Default" removes
     // the key so Claude Code derives the window from the model.
     if (autoCompactWindow) {
-      newSettings.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW =
-        String(autoCompactWindow);
+      newSettings.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = String(autoCompactWindow);
     } else {
       delete newSettings.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
     }
 
-    // Write new settings
+    if (compactModel !== undefined) setCompactModel(newSettings, compactModel.trim());
     await fs.writeFile(settingsPath, JSON.stringify(newSettings, null, 2));
 
     // Exa MCP toggle — write to ~/.claude.json (CLI reads mcpServers from here).
     if (EXA_PLUGIN) {
-      await writeClaudeJsonMcp(
-        exaMcpEnabled ? { exa: buildExaMcpEntry() } : null,
-      );
+      await writeClaudeJsonMcp(exaMcpEnabled ? { exa: buildExaMcpEntry() } : null);
     }
 
     return NextResponse.json({
@@ -201,7 +224,7 @@ export async function POST(request) {
     console.log("Error updating claude settings:", error);
     return NextResponse.json(
       { error: "Failed to update claude settings" },
-      { status: 500 },
+      { status: 500 }
     );
   }
 }
@@ -239,10 +262,11 @@ export async function DELETE() {
 
     // Remove specified env fields
     if (currentSettings.env) {
+      setCompactModel(currentSettings, "");
       RESET_ENV_KEYS.forEach((key) => {
         delete currentSettings.env[key];
       });
-
+      
       // Clean up empty env object
       if (Object.keys(currentSettings.env).length === 0) {
         delete currentSettings.env;
@@ -263,7 +287,7 @@ export async function DELETE() {
     console.log("Error resetting claude settings:", error);
     return NextResponse.json(
       { error: "Failed to reset claude settings" },
-      { status: 500 },
+      { status: 500 }
     );
   }
 }

@@ -19,13 +19,14 @@ vi.mock("@/lib/disabledModelsDb", () => ({
   getDisabledModels: mocks.getDisabledModels,
 }));
 
-const { buildModelsList } = await import(
+const { buildModelsList, resetOpencodeModelsCache } = await import(
   "../../src/app/api/v1/models/route.js"
 );
 
 describe("buildModelsList with noAuth providers (OpenCode Free)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetOpencodeModelsCache();
     // Keep model-list tests independent of the upstream catalog.
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
     mocks.getCombos.mockResolvedValue([]);

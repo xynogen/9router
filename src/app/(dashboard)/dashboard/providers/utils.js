@@ -21,3 +21,12 @@ export function matchesStatusFilter(statusFilter, stats, isNoAuth = false) {
   if (statusFilter === "connected") return status !== "none";
   return status === statusFilter;
 }
+
+export function sortProviderCards(cards) {
+  const isReady = ({ info, stats }) => !stats.allDisabled && Boolean(info.noAuth || stats.hasActiveConnection);
+  return [...cards].sort((a, b) =>
+    Number(isReady(b)) - Number(isReady(a)) ||
+    (a.info.priority ?? 999) - (b.info.priority ?? 999) ||
+    (a.info.name || "").localeCompare(b.info.name || ""),
+  );
+}

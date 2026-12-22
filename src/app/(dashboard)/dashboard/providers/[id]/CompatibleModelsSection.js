@@ -26,9 +26,11 @@ export default function CompatibleModelsSection({ providerStorageAlias, provider
         body: JSON.stringify({ model: `${providerStorageAlias}/${modelId}` }),
       });
       const data = await res.json();
-      setModelTestResults((prev) => ({ ...prev, [modelId]: data.ok ? "ok" : "error" }));
+      const ok = res.ok && data.ok === true;
+      const error = ok ? null : data.error || `Model test failed (HTTP ${res.status})`;
+      setModelTestResults((prev) => ({ ...prev, [modelId]: { ok, error } }));
     } catch {
-      setModelTestResults((prev) => ({ ...prev, [modelId]: "error" }));
+      setModelTestResults((prev) => ({ ...prev, [modelId]: { ok: false, error: "Model test failed" } }));
     } finally {
       setTestingModelId(null);
     }
@@ -188,7 +190,7 @@ export default function CompatibleModelsSection({ providerStorageAlias, provider
               isCustom
               onDeleteAlias={() => source === "custom" ? onDeleteCustomModel(id) : onDeleteAlias(alias)}
               onTest={connections.length > 0 ? () => handleTestModel(id) : undefined}
-              testStatus={modelTestResults[id]}
+              testStatus={modelTestResults[id] && (modelTestResults[id].ok ? "ok" : "error")}
               isTesting={testingModelId === id}
               rank={modelRanks.get(id)?.rank}
               score={modelRanks.get(id)?.score}

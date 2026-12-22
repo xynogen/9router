@@ -18,6 +18,7 @@ export default {
   authType: "apikey",
   authModes: ["apikey"],
   transport: {
+    thinkingReplay: { preserveDetails: true },
     baseUrl: "https://openrouter.ai/api/v1/chat/completions",
     thinkingFormat: "openai",
     headers: {
@@ -26,41 +27,15 @@ export default {
     },
   },
   models: [
-    {
-      id: "openai/text-embedding-3-large",
-      name: "OpenAI Text Embedding 3 Large",
-      kind: "embedding",
-    },
-    {
-      id: "openai/text-embedding-3-small",
-      name: "OpenAI Text Embedding 3 Small",
-      kind: "embedding",
-    },
-    {
-      id: "openai/text-embedding-ada-002",
-      name: "OpenAI Text Embedding Ada 002",
-      kind: "embedding",
-    },
-    {
-      id: "qwen/qwen3-embedding-8b",
-      name: "Qwen3 Embedding 8B",
-      kind: "embedding",
-    },
-    {
-      id: "perplexity/pplx-embed-v1-4b",
-      name: "Perplexity Embed V1 4B",
-      kind: "embedding",
-    },
-    {
-      id: "perplexity/pplx-embed-v1-0.6b",
-      name: "Perplexity Embed V1 0.6B",
-      kind: "embedding",
-    },
-    {
-      id: "nvidia/llama-nemotron-embed-vl-1b-v2:free",
-      name: "NVIDIA Nemotron Embed VL 1B V2 (Free)",
-      kind: "embedding",
-    },
+    { id: "openai/text-embedding-3-large", name: "OpenAI Text Embedding 3 Large", kind: "embedding" },
+    { id: "openai/text-embedding-3-small", name: "OpenAI Text Embedding 3 Small", kind: "embedding" },
+    { id: "openai/text-embedding-ada-002", name: "OpenAI Text Embedding Ada 002", kind: "embedding" },
+    { id: "qwen/qwen3-embedding-8b", name: "Qwen3 Embedding 8B", kind: "embedding" },
+    { id: "perplexity/pplx-embed-v1-4b", name: "Perplexity Embed V1 4B", kind: "embedding" },
+    { id: "perplexity/pplx-embed-v1-0.6b", name: "Perplexity Embed V1 0.6B", kind: "embedding" },
+    { id: "nvidia/llama-nemotron-embed-vl-1b-v2:free", name: "NVIDIA Nemotron Embed VL 1B V2 (Free)", kind: "embedding" },
+    { id: "elevenlabs/eleven-v4-turbo", name: "Eleven v4 Turbo (via OpenRouter)", kind: "tts" },
+    { id: "fish-audio/drama-3", name: "Fish Audio Drama 3 (via OpenRouter)", kind: "tts" },
     { id: "openai/gpt-4o-mini-tts", name: "GPT-4o Mini TTS", kind: "tts" },
     { id: "openai/tts-1-hd", name: "TTS-1 HD", kind: "tts" },
     { id: "openai/tts-1", name: "TTS-1", kind: "tts" },
@@ -80,7 +55,7 @@ export default {
     headers: {"HTTP-Referer":"https://endpoint-proxy.local","X-Title":"Endpoint Proxy"},
   },
   ttsConfig: {
-    baseUrl: "https://openrouter.ai/api/v1/chat/completions",
+    baseUrl: "https://openrouter.ai/api/v1/audio/speech",
     defaultModel: "openai/gpt-4o-mini-tts",
     headers: {
       "HTTP-Referer": "https://endpoint-proxy.local",
@@ -117,4 +92,5 @@ export default {
     type: "openrouter-free",
   },
   passthroughModels: true,
+  features: { usage: true, usageApikey: true },
 };
